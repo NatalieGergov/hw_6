@@ -20,6 +20,8 @@ from django.db import models
 from django.utils import timezone
 from django.contrib.auth.models import User
 from zoneinfo import ZoneInfo
+from PIL import Image
+from pyzbar.pyzbar import decode
 import logging
 import string
 import random
@@ -176,3 +178,22 @@ def getUploadsForCourse(course):
 
     # Return only the uploads that satisfy both conditions
     return valid_uploads
+
+
+def decodeQR(image):
+    try:
+        image.seek(0)
+        img = Image.open(image)
+        codes = decode(img)
+
+        if codes:
+            return codes[0].data.decode("utf-8")
+
+        return None
+
+    except Exception:
+        return None
+
+    finally:
+        image.seek(0)
+

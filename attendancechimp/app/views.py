@@ -18,7 +18,7 @@ import io
 
 from .models import (InstructorProfile, StudentProfile, Course, Enrollment,
                      Lecture, QRCodeUpload, is_instructor, is_student, 
-                     getUploadsForCourse)
+                     getUploadsForCourse, decodeQR)
 
 CDT = zoneinfo.ZoneInfo("America/Chicago")
 
@@ -173,18 +173,24 @@ def createLecture(request):
         return HttpResponse("Unauthorized", status=401)
 
     course_name = request.POST.get('choice', '')
-    qrdata = request.POST.get('qrdata', '')
+    # qrdata = request.POST.get('qrdata', '')
 
     try:
         course = Course.objects.get(name=course_name)
     except Course.DoesNotExist:
         return HttpResponse("Error: course not found", status=400)
 
-    kwargs = {'course': course}
+    """kwargs = {'course': course}
     if qrdata:
-        kwargs['qr_code_data'] = qrdata
+        kwargs['qr_code_data'] = qrdata"""
 
-    lecture = Lecture.objects.create(**kwargs)
+    if 'qrdata' in request.POST:
+        lecture = Lecture.objects.create(course=course, 
+                                         qr_code_data=request.POS['qrdata'])
+    else:
+        lecture = Lecture.objects.create(course=course)
+
+    # lecture = Lecture.objects.create(**kwargs)
     return HttpResponse(f"Lecture created for {course.name}", status=200)
 
 
@@ -201,21 +207,40 @@ def createQRCodeUpload(request):
     if not image_file:
         return HttpResponse("Error: no image uploaded", status=400)
 
-    decoded_data = ''
+    #decoded_data = ''
     
     #######
     # Here we will eventually decode the QR code, compare to 
     # the lecture code, and reject if they don't match. 
     #######
     
+    decoded_data = decodeQR(image_file)
+    matched_lecture = None
+
+    if decoded_data is not None:
+        matched_lecture = Lecture.objects.filter(qr_code_data=decoded_data).first()
+
     QRCodeUpload.objects.create(
+        student=request.user,
+        image=image_file,
+        decoded_data=decoded_data if decoded_data is not None else '',
+        lecture=matched_lecture,
+        is_valid=(matched_lecture is not None)
+    )
+
+    if matched_lecture is None:
+        return JsonResponse({"error": "Invalid QR code"}, status=400)
+
+    return JsonResponse({"status": "ok"}, status=200)
+
+    """QRCodeUpload.objects.create(
         student=request.user,
         decoded_data=decoded_data,
         is_valid=True,
         # lecture=matched_lecture, # In HW7 we will have a value for this. 
                                                     # In the mean time it will be NULL by default. 
   )
-    return HttpResponse("Upload successful", status=200)
+    return HttpResponse("Upload successful", status=200)"""
 
 @csrf_exempt
 def dumpUploads(request):
