@@ -186,7 +186,7 @@ def createLecture(request):
 
     if 'qrdata' in request.POST:
         lecture = Lecture.objects.create(course=course, 
-                                         qr_code_data=request.POS['qrdata'])
+                                         qr_code_data=request.POST['qrdata'])
     else:
         lecture = Lecture.objects.create(course=course)
 
